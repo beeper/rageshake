@@ -797,7 +797,7 @@ func formPartToPayload(field, data string, p *parsedPayload) {
 // * no silly characters (/, ctrl chars, etc)
 //
 // * nothing starting with '.'
-var filenameRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|heic|gif|mp4|txt|mov|heif|har|json)$`)
+var filenameRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(?i:jpg|jpeg|png|webp|heic|gif|mp4|txt|mov|heif|har|json)$`)
 
 // we require a sensible extension, and don't allow the filename to start with
 // '.'
@@ -1117,7 +1117,7 @@ func (s *submitServer) buildReportBody(ctx context.Context, p parsedPayload, lis
 		imageifier := ""
 		fileURL := listingURL + "/" + file
 		ext := strings.ToLower(filepath.Ext(file))
-		if ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" {
+		if ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" || ext == ".webp" {
 			jwtTok, err := s.createToken(strings.TrimPrefix(fileURL, s.apiPrefix+"/listing/"))
 			if err != nil {
 				zerolog.Ctx(ctx).Err(err).Msg("Error creating token for image URL")

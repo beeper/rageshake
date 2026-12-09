@@ -322,6 +322,7 @@ func serveFile(ctx context.Context, w http.ResponseWriter, r *http.Request, file
 // Unlike mime.TypeByExtension, the results are limited to a set of types which
 // should be safe to serve to a browser without introducing XSS vulnerabilities.
 func extensionToMimeType(path string) string {
+	path = strings.ToLower(path)
 	if strings.HasSuffix(path, ".txt") || strings.HasSuffix(path, ".log") {
 		// anyone uploading text in anything other than utf-8 needs to be
 		// re-educated.
@@ -337,6 +338,10 @@ func extensionToMimeType(path string) string {
 
 	if strings.HasSuffix(path, ".jpg") || strings.HasSuffix(path, ".jpeg") {
 		return "image/jpeg"
+	}
+
+	if strings.HasSuffix(path, ".webp") {
+		return "image/webp"
 	}
 
 	return "application/octet-stream"
