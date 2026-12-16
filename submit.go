@@ -558,6 +558,10 @@ func (s *submitServer) parseJSONRequest(ctx context.Context, body io.ReadCloser,
 		parsed.Data = p.Data
 	}
 
+	if len(p.Logs) > maxReportLogs {
+		parsed.LogErrors = append(parsed.LogErrors, fmt.Sprintf("Skipped %d logs over the limit of %d", len(p.Logs)-maxReportLogs, maxReportLogs))
+		p.Logs = p.Logs[:maxReportLogs]
+	}
 	for i, logfile := range p.Logs {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -622,11 +626,14 @@ func (s *submitServer) parseMultipartRequest(ctx context.Context, req *http.Requ
 		sem:       make(chan struct{}, maxConcurrentPartUploads),
 	}
 
-	for {
+	for parts := 0; ; parts++ {
 		part, err := rdr.NextPart()
 		if err == io.EOF {
 			break
-		} else if err != nil {
+		} else if err == nil && parts >= maxReportParts {
+			err = fmt.Errorf("too many parts (max %d)", maxReportParts)
+		}
+		if err != nil {
 			uploader.wg.Wait()
 			return nil, err
 		}
@@ -640,7 +647,12 @@ func (s *submitServer) parseMultipartRequest(ctx context.Context, req *http.Requ
 	return &p, nil
 }
 
-const maxConcurrentPartUploads = 8
+const (
+	maxConcurrentPartUploads = 8
+	maxReportParts           = 1000
+	maxReportLogs            = 100
+	maxReportFiles           = 100
+)
 
 type partUpload struct {
 	isLog    bool
@@ -702,6 +714,14 @@ func (s *submitServer) parseFormPart(ctx context.Context, part *multipart.Part, 
 		Str("field", field).
 		Str("part_name", partName).
 		Logger()
+
+	if (field == "log" || field == "compressed-log") && uploader.logCount >= maxReportLogs {
+		p.LogErrors = append(p.LogErrors, fmt.Sprintf("Error saving %s: too many logs", partName))
+		return nil
+	} else if field == "file" && len(uploader.uploads)-uploader.logCount >= maxReportFiles {
+		p.FileErrors = append(p.FileErrors, fmt.Sprintf("Error saving %s: too many files", partName))
+		return nil
+	}
 
 	var partReader io.Reader
 	if field == "compressed-log" {
