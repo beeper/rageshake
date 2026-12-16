@@ -620,10 +620,11 @@ func (s *submitServer) parseMultipartRequest(ctx context.Context, req *http.Requ
 		Data: make(map[string]string),
 	}
 	uploader := &partUploader{
-		s3Client:  s.s3Client,
-		bucket:    s.s3Bucket,
-		reportDir: reportDir,
-		sem:       make(chan struct{}, maxConcurrentPartUploads),
+		s3Client:     s.s3Client,
+		bucket:       s.s3Bucket,
+		reportDir:    reportDir,
+		sem:          make(chan struct{}, maxConcurrentPartUploads),
+		logBytesLeft: maxReportLogBytes,
 	}
 
 	for parts := 0; ; parts++ {
@@ -652,6 +653,7 @@ const (
 	maxReportParts           = 1000
 	maxReportLogs            = 100
 	maxReportFiles           = 100
+	maxReportLogBytes        = 512 * 1024 * 1024
 )
 
 type partUpload struct {
@@ -669,6 +671,8 @@ type partUploader struct {
 	wg        sync.WaitGroup
 	uploads   []*partUpload
 	logCount  int
+
+	logBytesLeft int64
 }
 
 func (u *partUploader) start(ctx context.Context, upload *partUpload, data []byte, compressed bool) {
@@ -763,7 +767,11 @@ func (s *submitServer) parseFormPart(ctx context.Context, part *multipart.Part, 
 	if field == "log" || field == "compressed-log" {
 		var buf bytes.Buffer
 		gz := gzip.NewWriter(&buf)
-		_, err := io.Copy(gz, partReader)
+		n, err := io.Copy(gz, io.LimitReader(partReader, uploader.logBytesLeft+1))
+		uploader.logBytesLeft -= n
+		if err == nil && uploader.logBytesLeft < 0 {
+			err = fmt.Errorf("logs exceed %d bytes", maxReportLogBytes)
+		}
 		if err == nil {
 			err = gz.Close()
 		}
