@@ -559,6 +559,9 @@ func (s *submitServer) parseJSONRequest(ctx context.Context, body io.ReadCloser,
 	}
 
 	for i, logfile := range p.Logs {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		buf := bytes.NewBufferString(logfile.Lines)
 		leafName, err := saveLogPartS3(ctx, s.s3Client, s.s3Bucket, i, logfile.ID, buf, reportDir)
 		if err != nil {
@@ -797,11 +800,11 @@ func formPartToPayload(field, data string, p *parsedPayload) {
 // * no silly characters (/, ctrl chars, etc)
 //
 // * nothing starting with '.'
-var filenameRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(?i:jpg|jpeg|png|webp|heic|gif|mp4|txt|mov|heif|har|json)$`)
+var filenameRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}\.(?i:jpg|jpeg|png|webp|heic|gif|mp4|txt|mov|heif|har|json)$`)
 
 // we require a sensible extension, and don't allow the filename to start with
 // '.'
-var logRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(log|txt)$`)
+var logRegexp = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,127}\.(log|txt)$`)
 
 func (s *submitServer) saveReportBackground(ctx context.Context, p parsedPayload, listingURL string) error {
 	var resp submitResponse
@@ -1341,6 +1344,7 @@ func uploadToS3(ctx context.Context, s3Client *minio.Client, bucket, prefix, nam
 	if compress {
 		log.Trace().Str("object_name", objectName).Msg("Compressing data before upload")
 		pr, pw := io.Pipe()
+		defer pr.Close()
 		go func() {
 			gz := gzip.NewWriter(pw)
 			_, err := io.Copy(gz, reader)
