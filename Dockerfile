@@ -11,6 +11,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -o rageshake
 
 FROM alpine:3.24
+RUN apk upgrade --no-cache
 COPY --from=builder /build/rageshake /rageshake
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 WORKDIR /
