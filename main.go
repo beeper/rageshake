@@ -71,6 +71,8 @@ type config struct {
 const (
 	rageshakeIssuer = "com.beeper.rageshake"
 	apiServerIssuer = "com.beeper.api-server"
+
+	maxListingTokenLength = 2048
 )
 
 func basicAuthOrJWTAuthenticated(handler http.Handler, username, password, realm string, jwtSecret []byte) http.Handler {
@@ -97,7 +99,13 @@ func basicAuthOrJWTAuthenticated(handler http.Handler, username, password, realm
 			unauthorized(w)
 			return
 		} else if !ok { // if no basic auth, try to do JWT auth
-			token, err := jwt.ParseWithClaims(r.URL.Query().Get("tok"), &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
+			tok := r.URL.Query().Get("tok")
+			if len(tok) > maxListingTokenLength {
+				log.Error().Int("length", len(tok)).Msg("JWT too long")
+				unauthorized(w)
+				return
+			}
+			token, err := jwt.ParseWithClaims(tok, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
 				// Don't forget to validate the alg is what you expect:
 				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
