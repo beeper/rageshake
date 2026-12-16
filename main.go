@@ -74,8 +74,12 @@ const (
 )
 
 func basicAuthOrJWTAuthenticated(handler http.Handler, username, password, realm string, jwtSecret []byte) http.Handler {
-	if (username == "" || password == "") && len(jwtSecret) == 0 {
-		panic("Either username or password for basic auth must be set, or JWT secret must be set, or both")
+	if (username == "") != (password == "") {
+		panic("Both username and password for basic auth must be set, or neither")
+	}
+	basicAuth := username != ""
+	if !basicAuth && len(jwtSecret) == 0 {
+		panic("Either username and password for basic auth must be set, or JWT secret must be set, or both")
 	}
 
 	unauthorized := func(w http.ResponseWriter) {
@@ -88,6 +92,7 @@ func basicAuthOrJWTAuthenticated(handler http.Handler, username, password, realm
 		log := zerolog.Ctx(r.Context())
 
 		user, pass, ok := r.BasicAuth() // pull creds from the request
+		ok = ok && basicAuth
 		if !ok && len(jwtSecret) == 0 { // if no basic auth and no JWT auth, return unauthorized
 			unauthorized(w)
 			return

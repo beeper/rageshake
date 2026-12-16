@@ -1,6 +1,6 @@
 # username/password pair which will be required to access the bug report
-# listings at `/api/listing`, via HTTP basic auth.  If omitted, there will be
-# *no* authentication on this access!
+# listings at `/api/listing`, via HTTP basic auth. Set both or neither; if
+# omitted, basic auth is disabled and listings_jwt_secret must be set.
 listings_auth_user: alice
 listings_auth_pass: secret
 listings_jwt_secret: secret
